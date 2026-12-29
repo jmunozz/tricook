@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { curry, curryText, fakeAnthropic, nothing } from "./faux-anthropic";
+import { curry, curryText, fakeOpenAI, nothing } from "./faux-openai";
 
 const PORT = 3123;
 const BASE = `http://localhost:${PORT}`;
@@ -19,10 +19,10 @@ rmSync(SHOTS, { recursive: true, force: true });
 mkdirSync(SHOTS, { recursive: true });
 
 let broken = false;
-const api = await fakeAnthropic((request) => {
+const api = await fakeOpenAI((request) => {
   if (broken) return { status: 400 };
-  const content = request.messages[0]!.content;
-  const images = content.filter((c) => c.type === "image").length;
+  const content = request.input[0]!.content;
+  const images = content.filter((c) => c.type === "input_image").length;
   if (images === 1) return { ...nothing, pages: [{ numero: 1, lisible: false }] };
   if (images > 1) return { ...curry, titre: "Tarte aux poireaux", personnes: null, pages: [{ numero: 1, lisible: true }, { numero: 2, lisible: false }], ingredients: [{ nom: "oignon", extrait: "1 oignon", quantite: 1, unite: "piece", rayon: "Fruits et légumes", doute: null }] };
   return content.some((c) => c.text?.includes("crevettes")) ? curry : nothing;
@@ -30,7 +30,7 @@ const api = await fakeAnthropic((request) => {
 
 const data = mkdtempSync(join(tmpdir(), "lemenu-"));
 const server = spawn("pnpm", ["exec", "next", "start", "-p", String(PORT)], {
-  env: { ...process.env, NODE_ENV: "production", PGLITE_DIR: join(data, "base"), DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", COOKIE_HTTP: "1", ANTHROPIC_API_KEY: "cle-de-test", ANTHROPIC_BASE_URL: api.url, APP_URL: "" },
+  env: { ...process.env, NODE_ENV: "production", PGLITE_DIR: join(data, "base"), DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", COOKIE_HTTP: "1", OPENAI_API_KEY: "cle-de-test", OPENAI_BASE_URL: api.url, APP_URL: "" },
   stdio: ["ignore", "pipe", "pipe"], detached: true,
 });
 const logs: string[] = [];

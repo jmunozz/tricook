@@ -15,13 +15,13 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.25.0",
     "@electric-sql/pglite": "0.6.4",
     "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "@fontsource-variable/inter": "^6.0.1",
     "drizzle-orm": "0.45.4",
     "next": "16.5.3",
     "node-html-parser": "^9.0.25",
+    "openai": "7.82.1",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -6,7 +6,7 @@ Le menu et les courses d'un séjour, composés à plusieurs. App web installable
 
 ```bash
 pnpm install
-cp .env.example .env.local   # puis renseigner ANTHROPIC_API_KEY
+cp .env.example .env.local   # puis renseigner OPENAI_API_KEY
 pnpm dev                     # http://localhost:3000
 ```
 
@@ -24,7 +24,9 @@ Tout est dans `lib/extraction/` :
 | `extract.ts` | Appel à l'IA en continu, avancement, échecs |
 | `review.ts` | Relecture par des règles fixes : ajoute un doute si le passage cité est introuvable, la quantité absente ou démesurée |
 
-Le modèle se change avec `EXTRACTION_MODEL`. Les textes et photos envoyés ne sont pas gardés ; la table `extractions` ne note que la date, le résultat et le nombre de jetons, pour le plafond quotidien et le suivi du coût.
+La lecture passe par l'API d'OpenAI. Le modèle se change avec `EXTRACTION_MODEL`.
+
+L'app ne garde ni les textes ni les photos envoyés, et demande à OpenAI de ne pas conserver la réponse (`store: false`). OpenAI garde tout de même des journaux de contrôle des abus, jusqu'à 30 jours. La table `extractions` ne note que la date, le résultat et le nombre de jetons, pour le plafond quotidien et le suivi du coût.
 
 ## Règles du produit
 

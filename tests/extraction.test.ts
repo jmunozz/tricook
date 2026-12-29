@@ -5,16 +5,16 @@ import type { ExtractionEvent } from "@/lib/extraction/draft";
 import { extractRecipe, type ExtractionInput } from "@/lib/extraction/extract";
 import { isPublicAddress, pageToText, readPage } from "@/lib/extraction/page";
 import { toDraft } from "@/lib/extraction/review";
-import { curry, curryText, fakeAnthropic, nothing } from "./faux-anthropic";
+import { curry, curryText, fakeOpenAI, nothing } from "./faux-openai";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((f) => f()));
 
-async function run(input: ExtractionInput, answer: Parameters<typeof fakeAnthropic>[0]) {
-  const api = await fakeAnthropic(answer);
+async function run(input: ExtractionInput, answer: Parameters<typeof fakeOpenAI>[0]) {
+  const api = await fakeOpenAI(answer);
   cleanups.push(api.close);
-  process.env.ANTHROPIC_BASE_URL = api.url;
-  process.env.ANTHROPIC_API_KEY = "cle-de-test";
+  process.env.OPENAI_BASE_URL = api.url;
+  process.env.OPENAI_API_KEY = "cle-de-test";
   const events: ExtractionEvent[] = [];
   let usage = null;
   for await (const e of extractRecipe(input, (u) => (usage = u))) events.push(e);
@@ -26,8 +26,10 @@ describe("lecture d'une recette", () => {
     const { events, usage, request, last } = await run({ kind: "texte", text: curryText }, () => curry);
     expect(events.map((e) => (e.type === "etape" ? e.done : e.type))).toEqual([0, 1, 2, 3, "recette"]);
     expect(usage).toEqual({ inputTokens: 2100, outputTokens: 900 });
-    expect(request!.output_config?.format?.type).toBe("json_schema");
-    expect(request!.messages[0]!.content[0]!.text).toContain("600 g de crevettes");
+    expect(request!.text?.format).toMatchObject({ type: "json_schema", strict: true });
+    expect(request!.store).toBe(false);
+    expect(request!.instructions).toContain("Tu lis des recettes");
+    expect(request!.input[0]!.content[0]!.text).toContain("600 g de crevettes");
     if (last.type !== "recette") throw new Error();
     expect(last.draft.ingredients.filter((i) => i.doubt).map((i) => i.name)).toEqual(["crème liquide", "gingembre"]);
     expect(last.draft.doubts).toEqual([]);
@@ -40,15 +42,17 @@ describe("lecture d'une recette", () => {
   it("envoie les photos dans l'ordre et signale la page illisible", async () => {
     const photos = [{ mediaType: "image/jpeg" as const, data: "QQ==" }, { mediaType: "image/jpeg" as const, data: "Qg==" }];
     const { last, request } = await run({ kind: "photos", photos }, () => ({ ...curry, pages: [{ numero: 1, lisible: true }, { numero: 2, lisible: false }] }));
-    expect(request!.messages[0]!.content.filter((c) => c.type === "image").map((c) => c.source!.data)).toEqual(["QQ==", "Qg=="]);
+    expect(request!.input[0]!.content.filter((c) => c.type === "input_image").map((c) => [c.image_url, c.detail])).toEqual([["data:image/jpeg;base64,QQ==", "original"], ["data:image/jpeg;base64,Qg==", "original"]]);
     expect(last.type === "recette" && last.unreadablePages).toEqual([2]);
   });
   it("distingue photo illisible, absence de recette, réponse coupée et refus", async () => {
     const photo = { kind: "photos" as const, photos: [{ mediaType: "image/jpeg" as const, data: "QQ==" }] };
     expect((await run(photo, () => ({ ...nothing, pages: [{ numero: 1, lisible: false }] }))).last).toEqual({ type: "echec", reason: "photo-illisible", unreadablePages: [1] });
     expect((await run({ kind: "texte", text: "Bonjour" }, () => nothing)).last).toEqual({ type: "echec", reason: "sans-recette" });
-    expect((await run({ kind: "texte", text: "x" }, () => ({ stop: "max_tokens" }))).last).toEqual({ type: "echec", reason: "trop-long" });
+    expect((await run({ kind: "texte", text: "x" }, () => ({ stop: "max_output_tokens" }))).last).toEqual({ type: "echec", reason: "trop-long" });
     expect((await run({ kind: "texte", text: "x" }, () => ({ stop: "refusal" }))).last).toEqual({ type: "echec", reason: "sans-recette" });
+    expect((await run({ kind: "texte", text: "x" }, () => ({ stop: "content_filter" }))).last).toEqual({ type: "echec", reason: "sans-recette" });
+    await expect(run({ kind: "texte", text: "x" }, () => ({ stop: "failed" }))).rejects.toThrow("panne simulée");
   });
 });
 

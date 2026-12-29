@@ -2,11 +2,15 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { RawExtraction } from "@/lib/extraction/schema";
 
-export type FakeRequest = { model: string; system: string; messages: { content: { type: string; text?: string; source?: { data: string } }[] }[]; output_config?: { format?: { type: string } } };
-type Answer = RawExtraction | { status: number } | { stop: "max_tokens" | "refusal" };
+export type FakeRequest = {
+  model: string; instructions: string; store?: boolean;
+  input: { content: { type: string; text?: string; image_url?: string; detail?: string }[] }[];
+  text?: { format?: { type: string; strict?: boolean } };
+};
+type Answer = RawExtraction | { status: number } | { stop: "max_output_tokens" | "content_filter" | "refusal" | "failed" };
 
-/** Imite l'API Messages en continu : le vrai client et le vrai code de lecture tournent, seule la réponse est écrite d'avance. */
-export async function fakeAnthropic(answer: (request: FakeRequest) => Answer, delay = 0): Promise<{ url: string; requests: FakeRequest[]; close: () => void }> {
+/** Imite l'API Responses en continu : le vrai client et le vrai code de lecture tournent, seule la réponse est écrite d'avance. */
+export async function fakeOpenAI(answer: (request: FakeRequest) => Answer, delay = 0): Promise<{ url: string; requests: FakeRequest[]; close: () => void }> {
   const requests: FakeRequest[] = [];
   const server: Server = createServer(async (req, res) => {
     let body = "";
@@ -16,20 +20,25 @@ export async function fakeAnthropic(answer: (request: FakeRequest) => Answer, de
     const reply = answer(request);
     if ("status" in reply) {
       res.writeHead(reply.status, { "content-type": "application/json" });
-      return res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: "panne simulée" } }));
+      return res.end(JSON.stringify({ error: { type: "server_error", message: "panne simulée" } }));
     }
     res.writeHead(200, { "content-type": "text/event-stream" });
-    const send = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
-    const text = "stop" in reply ? '{"pages":[' : JSON.stringify(reply);
-    send("message_start", { message: { id: "msg_1", type: "message", role: "assistant", model: request.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 2100, output_tokens: 1 } } });
-    send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
-    for (let i = 0; i < text.length; i += 40) {
-      send("content_block_delta", { index: 0, delta: { type: "text_delta", text: text.slice(i, i + 40) } });
-      if (delay) await new Promise((r) => setTimeout(r, delay));
+    let sequence = 0;
+    const send = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, sequence_number: sequence++, ...data })}\n\n`);
+    const response = (over: object) => ({ response: { id: "resp_1", object: "response", model: request.model, output: [], error: null, incomplete_details: null, usage: { input_tokens: 2100, output_tokens: 900, total_tokens: 3000 }, ...over } });
+    const place = { item_id: "msg_1", output_index: 0, content_index: 0 };
+    send("response.created", response({ status: "in_progress", usage: null }));
+    if ("stop" in reply && reply.stop === "refusal") send("response.refusal.delta", { ...place, delta: "Désolé" });
+    else {
+      const text = "stop" in reply ? '{"pages":[' : JSON.stringify(reply);
+      for (let i = 0; i < text.length; i += 40) {
+        send("response.output_text.delta", { ...place, delta: text.slice(i, i + 40), logprobs: [] });
+        if (delay) await new Promise((r) => setTimeout(r, delay));
+      }
     }
-    send("content_block_stop", { index: 0 });
-    send("message_delta", { delta: { stop_reason: "stop" in reply ? reply.stop : "end_turn", stop_sequence: null }, usage: { output_tokens: 900 } });
-    send("message_stop", {});
+    if ("stop" in reply && reply.stop === "failed") send("response.failed", response({ status: "failed", error: { code: "server_error", message: "panne simulée" } }));
+    else if ("stop" in reply && reply.stop !== "refusal") send("response.incomplete", response({ status: "incomplete", incomplete_details: { reason: reply.stop } }));
+    else send("response.completed", response({ status: "completed" }));
     res.end();
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

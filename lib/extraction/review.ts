@@ -21,9 +21,11 @@ export function quoteOverlap(quote: string, source: Set<string>): number {
  */
 export function toDraft(raw: RawExtraction, options: { sourceText?: string; sourceUrl?: string | null; course?: Course }): RecipeDraft {
   const source = options.sourceText === undefined ? null : new Set(normalize(options.sourceText).split(" "));
-  const servings = raw.personnes && raw.personnes > 0 && raw.personnes <= 100 ? raw.personnes : DEFAULT_SERVINGS;
+  const read = Math.round(raw.personnes ?? 0);
+  const known = read >= 1 && read <= 100;
+  const servings = known ? read : DEFAULT_SERVINGS;
   const doubts = raw.doutes.map((d) => d.trim()).filter(Boolean);
-  if (!raw.personnes) doubts.unshift(`Le nombre de personnes n'est pas indiqué : on a supposé ${servings}.`);
+  if (!known) doubts.unshift(`Le nombre de personnes n'est pas indiqué : on a supposé ${servings}.`);
   if (raw.etapes.length === 0) doubts.push("On n'a pas trouvé d'étapes de préparation.");
 
   const seen = new Map<string, DraftIngredient>();

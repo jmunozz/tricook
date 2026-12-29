@@ -9,12 +9,12 @@ import { UNITS } from "../domain/units";
  */
 export const extractionSchema = z.object({
   pages: z
-    .array(z.object({ numero: z.number().int(), lisible: z.boolean() }))
+    .array(z.object({ numero: z.number(), lisible: z.boolean() }))
     .describe("Une entrée par photo reçue, dans l'ordre. Tableau vide si la source n'est pas une photo."),
   recette_trouvee: z.boolean().describe("Faux si la source ne contient pas de recette avec au moins un ingrédient."),
   titre: z.string(),
   type: z.enum(COURSES),
-  personnes: z.number().int().nullable().describe("Nombre de personnes écrit dans la source, sinon null."),
+  personnes: z.number().nullable().describe("Nombre de personnes écrit dans la source, sinon null."),
   ingredients: z.array(
     z.object({
       nom: z.string(),
