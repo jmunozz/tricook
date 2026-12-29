@@ -44,6 +44,16 @@ pnpm build && pnpm test:parcours   # parcours complet dans Chrome, à deux perso
 
 Les tests ne consomment pas de crédit : la réponse de l'IA y est écrite d'avance.
 
-## Mettre en ligne
+## Mettre en ligne sur Railway
 
-Il faut une base Postgres et les variables de `.env.example`. À chaque changement de schéma : `pnpm db:generate`, puis `DATABASE_URL=… pnpm db:migrate` avant de déployer.
+Railway reconnaît l'app sans fichier de configuration : il lance `pnpm build`, puis `pnpm start`, qui met la base à jour avant de démarrer.
+
+1. Créer un projet depuis ce dépôt GitHub et choisir la branche à déployer.
+2. Ajouter une base PostgreSQL au même projet.
+3. Dans les variables de l'app : `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` et `OPENAI_API_KEY`.
+4. Dans les réglages réseau de l'app, générer un domaine.
+5. Facultatif : mettre `/api/sante` comme contrôle de santé, pour qu'une version en panne ne remplace pas celle qui marche.
+
+Choisir la même région européenne pour l'app et la base. Chaque envoi sur la branche redéploie l'app.
+
+Quand le schéma change, lancer `pnpm db:generate` et enregistrer le fichier créé dans `drizzle/` : il s'applique au déploiement suivant.

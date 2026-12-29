@@ -17,7 +17,10 @@ export function getDb(): Promise<Db> {
 async function open(): Promise<Db> {
   if (process.env.DATABASE_URL) {
     const [{ drizzle }, { Pool }] = await Promise.all([import("drizzle-orm/node-postgres"), import("pg")]);
-    return drizzle(new Pool({ connectionString: process.env.DATABASE_URL, max: 5 }), { schema }) as unknown as Db;
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    // Une connexion au repos coupée (base redémarrée) ne doit pas arrêter l'app : la suivante se reconnecte.
+    pool.on("error", (error) => console.error("Connexion à la base perdue :", error.message));
+    return drizzle(pool, { schema }) as unknown as Db;
   }
 
   // Sans base configurée : Postgres embarqué, dans un dossier local. Réservé au développement et aux tests.

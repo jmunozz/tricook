@@ -2,7 +2,7 @@
  * Parcours complet dans un vrai navigateur, au format téléphone, à deux personnes.
  * L'app tourne en production sur une base neuve ; seule la réponse de l'IA est écrite d'avance.
  *   pnpm build && pnpm test:parcours
- * Avec TEST_DATABASE_URL, le même parcours tourne sur un vrai Postgres, déjà migré.
+ * Avec TEST_DATABASE_URL, le même parcours tourne sur un vrai Postgres, vide.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -29,8 +29,8 @@ const api = await fakeOpenAI((request) => {
 }, 15);
 
 const data = mkdtempSync(join(tmpdir(), "lemenu-"));
-const server = spawn("pnpm", ["exec", "next", "start", "-p", String(PORT)], {
-  env: { ...process.env, NODE_ENV: "production", PGLITE_DIR: join(data, "base"), DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", COOKIE_HTTP: "1", OPENAI_API_KEY: "cle-de-test", OPENAI_BASE_URL: api.url, APP_URL: "" },
+const server = spawn("pnpm", ["start"], {
+  env: { ...process.env, PORT: String(PORT), NODE_ENV: "production", PGLITE_DIR: join(data, "base"), DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", COOKIE_HTTP: "1", OPENAI_API_KEY: "cle-de-test", OPENAI_BASE_URL: api.url, APP_URL: "" },
   stdio: ["ignore", "pipe", "pipe"], detached: true,
 });
 const logs: string[] = [];
