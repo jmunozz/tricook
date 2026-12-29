@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LeMenu
 
-## Getting Started
+Le menu et les courses d'un séjour, composés à plusieurs. App web installable (PWA), en français, sans compte : un lien d'invitation et un prénom suffisent.
 
-First, run the development server:
+## Démarrer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local   # puis renseigner ANTHROPIC_API_KEY
+pnpm dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sans `DATABASE_URL`, l'app utilise un Postgres embarqué dans `.data/` : rien à installer. Supprimer ce dossier remet tout à zéro.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Lecture des recettes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Tout est dans `lib/extraction/` :
 
-## Learn More
+| Fichier | Rôle |
+| --- | --- |
+| `prompt.ts` | Consignes données à l'IA : fidélité, unités d'achat, quand signaler un doute |
+| `schema.ts` | Forme imposée à sa réponse |
+| `page.ts` | Lit un lien : données structurées du site si elles existent, sinon texte de l'article |
+| `extract.ts` | Appel à l'IA en continu, avancement, échecs |
+| `review.ts` | Relecture par des règles fixes : ajoute un doute si le passage cité est introuvable, la quantité absente ou démesurée |
 
-To learn more about Next.js, take a look at the following resources:
+Le modèle se change avec `EXTRACTION_MODEL`. Les textes et photos envoyés ne sont pas gardés ; la table `extractions` ne note que la date, le résultat et le nombre de jetons, pour le plafond quotidien et le suivi du coût.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Règles du produit
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- On stocke trois unités, d'achat : g, ml, pièce (`lib/domain/units.ts`).
+- Une recette garde son nombre de personnes ; les quantités s'adaptent à celui du menu.
+- Les courses s'additionnent par ingrédient. Ce qui est coché au placard en sort. Si le besoin grandit après avoir coché, la différence apparaît en complément (`lib/domain/shopping.ts`).
+- Seule la personne qui a créé le menu le modifie. Une recette se retire par elle ou par la personne qui l'a proposée, et se modifie par son auteur.
 
-## Deploy on Vercel
+## Vérifier
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+pnpm build && pnpm test:parcours   # parcours complet dans Chrome, à deux personnes
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Les tests ne consomment pas de crédit : la réponse de l'IA y est écrite d'avance.
+
+## Mettre en ligne
+
+Il faut une base Postgres et les variables de `.env.example`. À chaque changement de schéma : `pnpm db:generate`, puis `DATABASE_URL=… pnpm db:migrate` avant de déployer.
