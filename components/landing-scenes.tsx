@@ -3,30 +3,39 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icon";
 import { Divider, Dotted, initial } from "./ui";
 
+const THRESHOLDS = Array.from({ length: 21 }, (_, n) => n / 20);
+
 /**
  * Une petite scène en boucle : `durations` dit combien de millisecondes dure chaque temps.
- * Elle ne joue que lorsqu'on la voit. Si l'appareil demande moins d'animations, elle reste au temps `rest`.
+ * Elle démarre quand on la voit en entier (ou qu'elle remplit l'écran, s'il est trop petit) et revient au début quand elle est
+ * sortie de l'écran. Si l'appareil demande moins d'animations, elle reste au temps `rest`.
  */
-function useScene(durations: readonly number[], start: number, rest: number) {
+function useScene(durations: readonly number[], rest: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState(start);
+  const [step, setStep] = useState(0);
   useEffect(() => {
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
-    let now = start;
-    let visible = false;
+    let now = 0;
+    let playing: boolean | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const show = (next: number) => { now = next; setStep(next); };
     const advance = () => { show((now + 1) % durations.length); timer = setTimeout(advance, durations[now]); };
-    const update = () => {
+    const restart = () => {
       clearTimeout(timer);
-      if (calm.matches) show(rest);
-      else if (visible) timer = setTimeout(advance, durations[now]);
+      show(calm.matches ? rest : 0);
+      if (playing && !calm.matches) timer = setTimeout(advance, durations[0]);
     };
-    const watch = new IntersectionObserver((seen) => { visible = seen.at(-1)!.isIntersecting; update(); }, { threshold: 0.4 });
+    const watch = new IntersectionObserver((seen) => {
+      for (const s of seen) {
+        const whole = s.intersectionRatio >= 0.99 || s.intersectionRect.height >= (s.rootBounds?.height ?? innerHeight) * 0.9;
+        const next = s.isIntersecting && (whole || playing === true);
+        if (next !== playing) { playing = next; restart(); }
+      }
+    }, { rootMargin: "-64px 0px 0px", threshold: THRESHOLDS }); // 64 px : la barre du haut.
     watch.observe(ref.current!);
-    calm.addEventListener("change", update);
-    return () => { clearTimeout(timer); watch.disconnect(); calm.removeEventListener("change", update); };
-  }, [durations, start, rest]);
+    calm.addEventListener("change", restart);
+    return () => { clearTimeout(timer); watch.disconnect(); calm.removeEventListener("change", restart); };
+  }, [durations, rest]);
   return [ref, step] as const;
 }
 const cx = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
@@ -65,7 +74,7 @@ const TURNS_MS = [1800, 1900, 1900, 1900, 1900, 3800];
 
 /** Chacun prend un repas à son tour. */
 export function GuestsScene() {
-  const [ref, step] = useScene(TURNS_MS, 0, TURNS.length - 1);
+  const [ref, step] = useScene(TURNS_MS, TURNS.length - 1);
   const speaker = TURNS[step]!.who;
   return (
     <div ref={ref} className="carte tablee" aria-hidden="true">
@@ -98,7 +107,7 @@ const RECIPE_MS = [900, 1700, 260, 1100, 900, 1100, 600, 5200];
 
 /** Un lien collé, la lecture, puis la recette. */
 export function RecipeScene() {
-  const [ref, step] = useScene(RECIPE_MS, 0, 7);
+  const [ref, step] = useScene(RECIPE_MS, 7);
   const read = step - 3; // Nombre de parties déjà lues.
   const reading = step >= 3 && step <= 6;
   return (
@@ -150,7 +159,7 @@ const SHOPPING_MS = [1000, 1000, 1000, 2600];
 
 /** La liste se coche toute seule. */
 export function ShoppingScene() {
-  const [ref, step] = useScene(SHOPPING_MS, 1, 1);
+  const [ref, step] = useScene(SHOPPING_MS, 1);
   return (
     <div ref={ref} className="carte liste" aria-hidden="true">
       {AISLES.map((a, k) => (

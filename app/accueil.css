@@ -32,9 +32,11 @@
 .argument.teinte > div > * { direction: ltr; }
 .accueil h2 { font-size: clamp(28px, 7.6vw, 40px); line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
 .argument h2 + p { font-size: 17px; color: var(--gris); text-wrap: pretty; }
-.appel { flex: 1 0 auto; padding: 48px 16px calc(48px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; }
+.appel { flex: 1 0 auto; padding: 48px 16px; display: flex; align-items: center; justify-content: center; }
 .appel .carte { width: 100%; max-width: 440px; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
 .appel h2 { font-size: 28px; line-height: 1.12; letter-spacing: -0.01em; }
+.accueil footer { padding: 20px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--trait); text-align: center; font-size: 15px; color: var(--gris); }
+.accueil footer svg { vertical-align: -2px; color: var(--bleu); }
 
 /* Chacun prend un repas */
 .tablee { padding: 20px 14px 6px; }

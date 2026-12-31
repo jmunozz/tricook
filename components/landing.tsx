@@ -27,12 +27,13 @@ export function Landing() {
           <div className="exemple" role="img" aria-label="Exemple de menu : Noël en Cévennes, avec les recettes choisies pour mercredi et jeudi"><ExampleMenu /></div>
         </section>
         <Argument title="Tout le monde met la main à la pâte" scene={<GuestsScene />}>Partagez le lien du menu. Chacun l’ouvre, choisit un pseudo et propose ses plats, sans rien installer.</Argument>
-        <Argument tinted title="N’importe quelle recette, ajoutée en 1 clic" scene={<RecipeScene />}>Collez un texte ou un lien, ou prenez le livre en photo. LeMenu crée la recette avec les ingrédients, les quantités, les étapes à suivre.</Argument>
+        <Argument tinted title="N’importe quelle recette, ajoutée en 1 clic" scene={<RecipeScene />}>Collez un texte ou un lien, ou prenez le livre en photo. LeMenu crée la recette avec les ingrédients, les quantités, les étapes à suivre. Vous pouvez aussi l’enregistrer pour plus tard.</Argument>
         <Argument title="La liste de courses se fait toute seule" scene={<ShoppingScene />}>Les ingrédients de toutes les recettes s’additionnent, pour le bon nombre de personnes, et se rangent par rayon.</Argument>
         <section className="appel nappe">
           <div className="carte"><h2>C’est quand, votre prochain séjour ?</h2><Link className="btn principal" href={START}>Créer un menu</Link></div>
         </section>
       </main>
+      <footer>Créé avec <span role="img" aria-label="amour"><Icon name="coeur" size={16} filled /></span> par Jordan</footer>
     </div>
   );
 }
