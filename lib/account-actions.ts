@@ -11,7 +11,7 @@ import { canSendEmail, sendEmail } from "./email";
 import { checkCode, CODE_MINUTES, dropCode, issueCode } from "./login-codes";
 import { mergePeople } from "./merge-people";
 import { collaboratePath, collaborateToken, safeNext, withNext } from "./next-path";
-import { getPublicMenu } from "./queries";
+import { getMyMenus, getMyRecipes, getPublicMenu } from "./queries";
 import { endSession, getPerson, requirePerson, startSession } from "./session";
 
 const pseudo = z.string().trim().min(1).max(40);
@@ -59,8 +59,15 @@ export async function sendCode(address: string): Promise<Result> {
   return { error: "L’email n’est pas parti. Réessayez dans un instant, ou continuez avec un pseudo." };
 }
 
-/** Vérifie le code et connecte. Un nouvel email sans pseudo en demande un d'abord. */
-export async function signInWithCode(next: string, input: { email: string; code: string; pseudo?: string }): Promise<{ error: string } | { needsPseudo: string } | void> {
+/** Ce qui a été fait sur ce navigateur avec un pseudo, et qui rejoindrait le compte. */
+export type ToAdd = { pseudo: string; menus: string[]; recipes: number };
+type SignInAnswer = { error: string } | { needsPseudo: string } | { toAdd: ToAdd } | void;
+
+/**
+ * Vérifie le code et connecte. Avant cela, s'il le faut : un nouvel email sans pseudo en demande un,
+ * et on ne rattache jamais des menus ou des recettes au compte sans l'accord de la personne.
+ */
+export async function signInWithCode(next: string, input: { email: string; code: string; pseudo?: string; confirmed?: boolean }): Promise<SignInAnswer> {
   const address = email.safeParse(input.email);
   const code = input.code.replace(/\D/g, "");
   if (!address.success || code.length !== 6) return { error: "Le code contient 6 chiffres." };
@@ -71,8 +78,10 @@ export async function signInWithCode(next: string, input: { email: string; code:
 
   const name = pseudo.safeParse(input.pseudo ?? "");
   const missing = !account && !guest && !name.success;
-  const checked = await checkCode(db, address.data, code, { consume: !missing });
+  const toAdd = guest && !input.confirmed ? await whatToAdd(guest) : null;
+  const checked = await checkCode(db, address.data, code, { consume: !missing && !toAdd });
   if ("error" in checked) return { error: checked.error };
+  if (toAdd) return { toAdd };
   if (missing) return input.pseudo === undefined ? { needsPseudo: suggest(address.data) } : { error: MISSING };
 
   let personId: string;
@@ -88,6 +97,11 @@ export async function signInWithCode(next: string, input: { email: string; code:
   }
   await startSession(personId);
   return continueTo(safeNext(next), personId);
+}
+
+async function whatToAdd(guest: { id: string; name: string }): Promise<ToAdd | null> {
+  const [mine, recipes] = await Promise.all([getMyMenus(guest.id), getMyRecipes(guest.id)]);
+  return mine.length + recipes.length > 0 ? { pseudo: guest.name, menus: mine.map((m) => m.name), recipes: recipes.length } : null;
 }
 
 /** « jordan.munoz@… » → « Jordan » */

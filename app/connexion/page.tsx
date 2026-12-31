@@ -20,7 +20,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <Screen nav={person !== null} menuId={menu?.id}>
       <BackBar {...back} user={false} />
-      {canSendEmail() ? <SignIn next={person ? "/profil" : next} known={person !== null} /> : (
+      {canSendEmail() ? <SignIn next={person ? "/profil" : next} /> : (
         <>
           <header className="entete"><h1>Se connecter</h1><p className="sous-titre">La connexion par email n’est pas encore ouverte. En attendant, un pseudo suffit pour tout faire.</p></header>
           <Link className="btn principal" href={back.href}>{person ? "Revenir à mon profil" : "Choisir un pseudo"}</Link>

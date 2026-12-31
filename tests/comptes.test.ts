@@ -54,6 +54,12 @@ describe("codes de connexion", () => {
     expect(await checkCode(db, mail, code, { now: at(6) })).toEqual({ ok: true });
     expect(await checkCode(db, mail, code, { now: at(7) })).toHaveProperty("error");
   });
+  it("reste valable après de mauvais essais, le temps de confirmer", async () => {
+    const code = await issue(0);
+    for (let i = 0; i < 4; i++) await checkCode(db, mail, wrong(code), { now: at(1) });
+    expect(await checkCode(db, mail, code, { now: at(2), consume: false })).toEqual({ ok: true });
+    expect(await checkCode(db, mail, code, { now: at(3) })).toEqual({ ok: true });
+  });
   it("expire au bout de dix minutes, et le suivant remplace le précédent", async () => {
     const first = await issue(0);
     expect(await checkCode(db, mail, first, { now: at(601) })).toHaveProperty("error");

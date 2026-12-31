@@ -39,7 +39,7 @@ svg { flex: none; }
 /* Textes */
 .entete { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .entete > svg { color: var(--bleu); margin-bottom: 4px; }
-h1 { font-family: var(--titre); font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
+h1 { text-wrap: balance; font-family: var(--titre); font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
 h2 { font-family: var(--titre); font-size: 20px; line-height: 1.2; font-weight: 700; }
 .surtitre { font-size: 12px; line-height: 1.3; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--bleu); display: inline-flex; align-items: center; gap: 5px; }
 .surtitre.gris { color: var(--gris); }

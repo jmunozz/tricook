@@ -29,7 +29,7 @@ export async function issueCode(db: Db, email: string, now = new Date()): Promis
   return { id: row!.id, code };
 }
 
-/** Vérifie un code. `consume: false` le laisse utilisable, le temps de demander un pseudo. */
+/** Vérifie un code. `consume: false` le laisse utilisable, le temps de demander un pseudo ou une confirmation. */
 export async function checkCode(db: Db, email: string, code: string, { consume = true, now = new Date() } = {}): Promise<{ ok: true } | { error: string }> {
   const expired = { error: "Ce code n’est plus valable. Demandez-en un nouveau." };
   const [last] = await db.select().from(loginCodes).where(eq(loginCodes.email, email)).orderBy(desc(loginCodes.createdAt)).limit(1);
@@ -44,6 +44,9 @@ export async function checkCode(db: Db, email: string, code: string, { consume =
   if (consume) {
     const [used] = await db.update(loginCodes).set({ usedAt: now }).where(and(eq(loginCodes.id, last.id), isNull(loginCodes.usedAt))).returning({ id: loginCodes.id });
     if (!used) return expired;
+  } else {
+    // Un bon code redemandé plus tard n'est pas un essai raté.
+    await db.update(loginCodes).set({ attempts: sql`${loginCodes.attempts} - 1` }).where(eq(loginCodes.id, last.id));
   }
   return { ok: true };
 }

@@ -367,6 +367,16 @@ try {
   await alix.getByText("Ce code ne correspond pas.").waitFor();
   await alix.getByLabel("Code à 6 chiffres").fill(`${code.slice(0, 3)} ${code.slice(3)}`);
   await alix.getByRole("button", { name: "Se connecter" }).click();
+  await heading(alix, "Ajouter à votre compte ?");
+  await alix.getByText("1 menu", { exact: true }).waitFor();
+  await alix.getByText("2 recettes", { exact: true }).waitFor();
+  await look(alix, "ajouter-au-compte");
+  await alix.getByRole("link", { name: "Annuler la connexion" }).click(); // Rien ne bouge : on garde son pseudo.
+  await alix.getByText("Non connecté").waitFor();
+  await alix.getByText("Noël en Cévennes").waitFor();
+  await alix.getByRole("link", { name: "Se connecter" }).click();
+  await connect(alix, "alix@exemple.fr");
+  await alix.getByRole("button", { name: "Ajouter et me connecter" }).click();
   await alix.getByText("Connecté", { exact: true }).waitFor();
   await alix.getByText("alix@exemple.fr").waitFor();
   await look(alix, "profil-connecte");
@@ -384,6 +394,10 @@ try {
   await laptop.goto(`${BASE}/profil`);
   await laptop.getByRole("link", { name: "Se connecter" }).click();
   await connect(laptop, "alix@exemple.fr");
+  await heading(laptop, "Ajouter à votre compte ?");
+  await laptop.getByText("Alix ordi").waitFor();
+  await laptop.getByText("Nouvel an").waitFor();
+  await laptop.getByRole("button", { name: "Ajouter et me connecter" }).click();
   await heading(laptop, "Alix M."); // Le pseudo du compte l'emporte.
   await laptop.getByText("Noël en Cévennes").waitFor();
   await laptop.getByText("Nouvel an").waitFor();
@@ -391,6 +405,16 @@ try {
   await laptop.getByText("2 recettes").waitFor();
   await alix.reload();
   await alix.getByText("Nouvel an").waitFor();
+
+  step("Avec un pseudo tout neuf, rien à ajouter : pas de question");
+  const tablet = await phone();
+  await tablet.goto(BASE);
+  await tablet.getByLabel("Votre pseudo").fill("Tablette");
+  await tablet.getByRole("button", { name: "Continuer" }).click();
+  await heading(tablet, "Nouveau menu");
+  await tablet.goto(`${BASE}/connexion`);
+  await connect(tablet, "alix@exemple.fr");
+  await heading(tablet, "Alix M.");
 
   step("Se déconnecter, puis revenir");
   await laptop.goto(`${BASE}/profil`);

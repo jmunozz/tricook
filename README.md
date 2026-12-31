@@ -16,7 +16,7 @@ Sans `DATABASE_URL`, l'app utilise un Postgres embarqué dans `.data/` : rien à
 
 - **Sans s'identifier**, on lit la page publique d'un menu (`/menu/<clé>`), rien d'autre.
 - **Avec un pseudo**, on fait tout : créer un menu, collaborer, proposer des recettes. Le navigateur garde un cookie qui le reconnaît ; les données sont en base.
-- **Avec un email**, on retrouve ses menus et ses recettes sur tous ses appareils. On reçoit un code à 6 chiffres, sans mot de passe. Tout ce qui a été fait avec le pseudo rejoint le compte (`lib/merge-people.ts`).
+- **Avec un email**, on retrouve ses menus et ses recettes sur tous ses appareils. On reçoit un code à 6 chiffres, sans mot de passe. Ce qui a été fait avec le pseudo rejoint le compte, après confirmation (`lib/merge-people.ts`).
 
 Toute page qui demande une personne passe par `requirePerson()`, qui renvoie vers `/identification` puis revient à la page voulue. On rejoint un menu depuis le bouton sous sa page publique : toute personne qui a le lien peut y collaborer.
 
