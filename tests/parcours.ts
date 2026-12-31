@@ -51,8 +51,8 @@ async function phone(): Promise<Page> {
   page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|404)/.test(m.text())) problems.push(`${page.url()} : ${m.text()}`); });
   return page;
 }
-/** Les seuls écrans sans bouton utilisateur : là où l'on s'identifie, et la page publique d'un menu. */
-const WITHOUT_USER = /^\/(identification|connexion|menu\/(?!inconnu)[\w-]+)$/;
+/** Les seuls écrans sans bouton utilisateur : la page d'accueil, là où l'on s'identifie, et la page publique d'un menu. */
+const WITHOUT_USER = /^\/(|identification|connexion|menu\/(?!inconnu)[\w-]+)$/;
 /** Capture l'écran entier, vérifie que rien ne déborde en largeur et que le bouton utilisateur est là où il faut. */
 async function look(page: Page, name: string) {
   const expected = WITHOUT_USER.test(new URL(page.url()).pathname) ? 0 : 1;
@@ -88,7 +88,14 @@ try {
   step("Alix crée un menu");
   const alix = await phone();
   await alix.goto(BASE);
+  await heading(alix, /On mange quoi/);
+  await look(alix, "accueil");
+  await alix.getByRole("link", { name: "Se connecter" }).click();
+  await heading(alix, "Se connecter");
+  await alix.getByRole("link", { name: "Retour" }).click();
+  await alix.getByRole("link", { name: "Créer un menu" }).last().click();
   await heading(alix, "Qui êtes-vous ?");
+  assert.equal(alix.url(), `${BASE}/identification?suite=%2Fnouveau`);
   await look(alix, "identification");
   for (const [path, next] of [["/nouveau", "%2Fnouveau"], ["/recettes", "%2Frecettes"], ["/profil", "%2Fprofil"]]) {
     await alix.goto(BASE + path);
@@ -117,6 +124,8 @@ try {
   await alix.getByText("Aucun repas prévu sur 5").waitFor();
   await look(alix, "menu-vide");
   const menuUrl = alix.url();
+  await alix.goto(BASE); // Une fois identifié, l'accueil mène au menu en cours.
+  await alix.waitForURL(menuUrl);
 
   step("Texte : lecture, doutes, validation");
   await alix.getByRole("link", { name: /Soir/ }).first().click();
@@ -384,6 +393,7 @@ try {
   step("Sur un autre appareil : un menu créé avec un pseudo rejoint le compte");
   const laptop = await phone();
   await laptop.goto(BASE);
+  await laptop.getByRole("link", { name: "Créer un menu" }).first().click();
   await laptop.getByLabel("Votre pseudo").fill("Alix ordi");
   await laptop.getByRole("button", { name: "Continuer" }).click();
   await laptop.getByLabel("Nom du menu").fill("Nouvel an");
@@ -408,7 +418,7 @@ try {
 
   step("Avec un pseudo tout neuf, rien à ajouter : pas de question");
   const tablet = await phone();
-  await tablet.goto(BASE);
+  await tablet.goto(`${BASE}/nouveau`);
   await tablet.getByLabel("Votre pseudo").fill("Tablette");
   await tablet.getByRole("button", { name: "Continuer" }).click();
   await heading(tablet, "Nouveau menu");

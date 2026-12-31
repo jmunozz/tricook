@@ -16,14 +16,15 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const person = await getPerson();
   if (person?.email) redirect(next);
   const menu = person && (await getCurrentMenu(person.id, person.currentMenuId));
-  const back = person ? { href: "/profil", label: "Mon profil" } : { href: withNext("/identification", next), label: "Retour" };
+  const pseudo = withNext("/identification", next);
+  const back = person ? { href: "/profil", label: "Mon profil" } : { href: next === "/" ? "/" : pseudo, label: "Retour" };
   return (
     <Screen nav={person !== null} menuId={menu?.id}>
       <BackBar {...back} user={false} />
       {canSendEmail() ? <SignIn next={person ? "/profil" : next} /> : (
         <>
           <header className="entete"><h1>Se connecter</h1><p className="sous-titre">La connexion par email n’est pas encore ouverte. En attendant, un pseudo suffit pour tout faire.</p></header>
-          <Link className="btn principal" href={back.href}>{person ? "Revenir à mon profil" : "Choisir un pseudo"}</Link>
+          <Link className="btn principal" href={person ? back.href : pseudo}>{person ? "Revenir à mon profil" : "Choisir un pseudo"}</Link>
         </>
       )}
     </Screen>

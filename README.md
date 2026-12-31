@@ -18,6 +18,8 @@ Sans `DATABASE_URL`, l'app utilise un Postgres embarqué dans `.data/` : rien à
 - **Avec un pseudo**, on fait tout : créer un menu, collaborer, proposer des recettes. Le navigateur garde un cookie qui le reconnaît ; les données sont en base.
 - **Avec un email**, on retrouve ses menus et ses recettes sur tous ses appareils. On reçoit un code à 6 chiffres, sans mot de passe. Ce qui a été fait avec le pseudo rejoint le compte, après confirmation (`lib/merge-people.ts`).
 
+L'adresse `/` montre la page d'accueil (`components/landing.tsx`) à qui n'est pas identifié, et mène les autres à leur menu en cours.
+
 Toute page qui demande une personne passe par `requirePerson()`, qui renvoie vers `/identification` puis revient à la page voulue. On rejoint un menu depuis le bouton sous sa page publique : toute personne qui a le lien peut y collaborer.
 
 Un code vaut 10 minutes, 5 essais et une seule utilisation ; seule son empreinte est en base (`lib/login-codes.ts`). Les emails partent par l'API de Postmark (`lib/email.ts`), car Railway bloque l'envoi classique (SMTP) hors de l'offre Pro.

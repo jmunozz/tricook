@@ -151,8 +151,8 @@ button.repas { width: 100%; border-width: 0; background: none; text-align: left;
 /* Proposer une recette */
 .onglets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; border-radius: 12px; background: var(--fond-doux); }
 .onglets.quatre { grid-auto-flow: row; grid-template-columns: 1fr 1fr 1fr 1.25fr; }
-.onglets button { min-height: 60px; padding: 6px 2px; border: 0; border-radius: 10px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; line-height: 1.2; font-weight: 500; color: var(--gris); }
-.onglets button[aria-selected="true"] { background: #fff; color: var(--bleu); font-weight: 700; box-shadow: 0 1px 3px rgba(27, 37, 64, 0.15); }
+.onglets > * { min-height: 60px; padding: 6px 2px; border: 0; border-radius: 10px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; line-height: 1.2; font-weight: 500; color: var(--gris); }
+.onglets > :is([aria-selected="true"], .actif) { background: #fff; color: var(--bleu); font-weight: 700; box-shadow: 0 1px 3px rgba(27, 37, 64, 0.15); }
 .photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .vignette { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: var(--bleu-clair); }
 .vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -185,5 +185,5 @@ figure { margin: 0; }
 .compteur { padding: 12px 14px; }
 .compteur output { min-width: 32px; text-align: center; font-family: var(--titre); font-size: 24px; font-weight: 700; }
 .saisie.code { font-size: 24px; font-weight: 700; letter-spacing: 0.3em; text-align: center; }
-@media (max-width: 350px) { .large { display: none; } .quantite { width: 112px; } .quantite input { width: 46px; } .onglets button { font-size: 12px; } }
+@media (max-width: 350px) { .large { display: none; } .quantite { width: 112px; } .quantite input { width: 46px; } .onglets > * { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
