@@ -1,6 +1,6 @@
 /**
  * Parcours complet dans un vrai navigateur, au format téléphone, à deux personnes.
- * L'app tourne en production sur une base neuve ; seule la réponse de l'IA est écrite d'avance.
+ * L'app tourne en production sur une base neuve ; seuls l'IA et l'envoi d'emails sont imités.
  *   pnpm build && pnpm test:parcours
  * Avec TEST_DATABASE_URL, le même parcours tourne sur un vrai Postgres, vide.
  */
@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { curry, curryText, fakeOpenAI, nothing } from "./faux-openai";
+import { fakePostmark } from "./faux-postmark";
 
 const PORT = 3123;
 const BASE = `http://localhost:${PORT}`;
@@ -27,10 +28,11 @@ const api = await fakeOpenAI((request) => {
   if (images > 1) return { ...curry, titre: "Tarte aux poireaux", personnes: null, pages: [{ numero: 1, lisible: true }, { numero: 2, lisible: false }], ingredients: [{ nom: "oignon", extrait: "1 oignon", quantite: 1, unite: "piece", rayon: "Fruits et légumes", doute: null }] };
   return content.some((c) => c.text?.includes("crevettes")) ? curry : nothing;
 }, 15);
+const mail = await fakePostmark("jeton-de-test");
 
 const data = mkdtempSync(join(tmpdir(), "lemenu-"));
 const server = spawn("pnpm", ["start"], {
-  env: { ...process.env, PORT: String(PORT), NODE_ENV: "production", PGLITE_DIR: join(data, "base"), DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", COOKIE_HTTP: "1", OPENAI_API_KEY: "cle-de-test", OPENAI_BASE_URL: api.url, APP_URL: "" },
+  env: { ...process.env, PORT: String(PORT), NODE_ENV: "production", PGLITE_DIR: join(data, "base"), DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", COOKIE_HTTP: "1", OPENAI_API_KEY: "cle-de-test", OPENAI_BASE_URL: api.url, APP_URL: "", POSTMARK_TOKEN: "jeton-de-test", POSTMARK_URL: mail.url, EMAIL_FROM: "LeMenu <bonjour@exemple.fr>" },
   stdio: ["ignore", "pipe", "pipe"], detached: true,
 });
 const logs: string[] = [];
@@ -49,20 +51,36 @@ async function phone(): Promise<Page> {
   page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|404)/.test(m.text())) problems.push(`${page.url()} : ${m.text()}`); });
   return page;
 }
-/** Capture l'écran entier et vérifie que rien ne déborde en largeur. */
+/** Les seuls écrans sans bouton utilisateur : là où l'on s'identifie, et la page publique d'un menu. */
+const WITHOUT_USER = /^\/(identification|connexion|menu\/(?!inconnu)[\w-]+)$/;
+/** Capture l'écran entier, vérifie que rien ne déborde en largeur et que le bouton utilisateur est là où il faut. */
 async function look(page: Page, name: string) {
+  const expected = WITHOUT_USER.test(new URL(page.url()).pathname) ? 0 : 1;
+  if ((await page.locator(".barre .profil").count()) !== expected) problems.push(`${name} : bouton utilisateur ${expected ? "absent" : "en trop"}`);
   await page.evaluate(() => document.fonts.ready);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (wide > 0) problems.push(`${name} déborde de ${wide} px`);
   await page.screenshot({ path: `${SHOTS}/${String(++shot).padStart(2, "0")}-${name}.png`, fullPage: true });
 }
 const heading = (page: Page, text: string | RegExp) => page.getByRole("heading", { level: 1, name: text }).waitFor();
+const lastCode = new Map<string, number>();
+/** Demande un code et le saisit. Le même email n'en reçoit qu'un toutes les 30 secondes. */
+async function connect(page: Page, email: string) {
+  await heading(page, "Se connecter");
+  await page.waitForTimeout(Math.max(0, (lastCode.get(email) ?? 0) + 30_500 - Date.now()));
+  await page.getByLabel("Votre email").fill(email);
+  await page.getByRole("button", { name: "Recevoir un code" }).click();
+  await heading(page, "Consultez vos emails");
+  lastCode.set(email, Date.now());
+  await page.getByLabel("Code à 6 chiffres").fill(mail.codeFor(email));
+  await page.getByRole("button", { name: "Se connecter" }).click();
+}
 const step = (text: string) => console.log("·", text);
 const spaces = (t: string | null) => (t ?? "").replace(/[\u00a0\u202f]/g, " ");
 
 try {
   for (let i = 0; ; i++) {
-    if (await fetch(`${BASE}/nouveau`).then((r) => r.ok, () => false)) break;
+    if (await fetch(`${BASE}/api/sante`).then((r) => r.ok, () => false)) break;
     if (i > 60) throw new Error("Le serveur ne démarre pas.\n" + logs.join(""));
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -70,11 +88,20 @@ try {
   step("Alix crée un menu");
   const alix = await phone();
   await alix.goto(BASE);
+  await heading(alix, "Qui êtes-vous ?");
+  await look(alix, "identification");
+  for (const [path, next] of [["/nouveau", "%2Fnouveau"], ["/recettes", "%2Frecettes"], ["/profil", "%2Fprofil"]]) {
+    await alix.goto(BASE + path);
+    await alix.waitForURL(`${BASE}/identification?suite=${next}`); // Rien ne se fait sans être identifié.
+  }
+  await alix.goto(`${BASE}/nouveau`);
+  await alix.getByRole("button", { name: "Continuer" }).click();
+  await alix.getByText("Choisissez un pseudo.").waitFor();
+  await alix.getByLabel("Votre pseudo").fill("Alix");
+  await alix.getByRole("button", { name: "Continuer" }).click();
   await heading(alix, "Nouveau menu");
   await alix.getByRole("button", { name: "Créer le menu" }).click();
-  await alix.getByText("Indiquez votre prénom.").waitFor();
-  await alix.getByLabel("Votre prénom").fill("Alix");
-  assert.equal(await alix.getByRole("alert").filter({ hasText: "prénom" }).count(), 0);
+  await alix.getByText("Donnez un nom au menu.").waitFor();
   await alix.getByLabel("Nom du menu").fill("Noël en Cévennes");
   await alix.getByLabel("Du", { exact: true }).fill("2026-12-23");
   await alix.getByLabel("Au", { exact: true }).fill("2026-12-25");
@@ -169,23 +196,36 @@ try {
   await look(alix, "recette");
   const recipeUrl = alix.url();
 
-  step("Camille rejoint avec le lien");
+  step("Camille lit la page publique, puis collabore");
   await alix.goto(`${menuUrl}/partager`);
   await heading(alix, "Partager le menu");
+  await look(alix, "partager");
   await alix.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await alix.getByRole("button", { name: "Copier le lien" }).click();
   await alix.getByText("Lien copié").waitFor();
-  const invite = await alix.evaluate(() => navigator.clipboard.readText());
+  const publicUrl = await alix.evaluate(() => navigator.clipboard.readText());
+  assert.match(publicUrl, /\/menu\/[\w-]+$/);
   const camille = await phone();
   await camille.goto(menuUrl);
-  await heading(camille, "Nouveau menu"); // Sans invitation, on ne voit rien.
-  await camille.goto(invite);
-  await camille.getByText("Alix vous invite à composer le menu, du 23 au 25 décembre.").waitFor();
-  await look(camille, "rejoindre");
-  await camille.getByLabel("Votre prénom").fill("Camille");
-  await camille.getByRole("button", { name: "Participer" }).click();
+  await camille.waitForURL(publicUrl); // Sans collaborer, on ne voit que la page publique.
+  await camille.goto(publicUrl.replace("/menu/", "/rejoindre/"));
+  await camille.waitForURL(publicUrl); // Les anciens liens marchent encore.
+  await heading(camille, "Noël en Cévennes");
+  await camille.getByText("Curry de crevettes").waitFor();
+  assert.equal(await camille.getByRole("navigation").count(), 0);
+  await look(camille, "menu-public");
+  await camille.getByRole("button", { name: "Collaborer à ce menu" }).click();
+  await heading(camille, "Qui êtes-vous ?");
+  await camille.getByText("Noël en Cévennes").waitFor();
+  await look(camille, "identification-collaborer");
+  await camille.getByLabel("Votre pseudo").fill("Camille");
+  await camille.getByRole("button", { name: "Continuer" }).click();
   await camille.waitForURL(menuUrl);
   await heading(camille, "Noël en Cévennes");
+  await camille.goBack();
+  await camille.goto(publicUrl);
+  await camille.getByRole("link", { name: "Ouvrir le menu" }).click();
+  await camille.waitForURL(menuUrl);
   assert.equal(await camille.getByRole("link", { name: /modifier le nom/ }).count(), 0);
   await camille.goto(`${menuUrl}/modifier`);
   await heading(camille, "Noël en Cévennes"); // Réservé à la créatrice.
@@ -223,6 +263,25 @@ try {
   await camille.getByText(/^1 sur/).waitFor();
   await camille.waitForTimeout(500);
   await look(camille, "courses");
+
+  step("Un changement apparaît chez l'autre sans recharger, et rien ne se recharge pour rien");
+  await camille.goto(menuUrl);
+  await heading(camille, "Noël en Cévennes");
+  await camille.waitForLoadState("networkidle");
+  const requests: string[] = [];
+  camille.on("request", (q) => requests.push(new URL(q.url()).pathname));
+  const comeBack = () => camille.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await comeBack();
+  await camille.waitForTimeout(800);
+  assert.deepEqual(requests, [`/api/menus/${menuUrl.split("/").at(-1)}/revision`]);
+  await alix.goto(`${menuUrl}/sejour/apero`);
+  await alix.getByRole("button", { name: "Ajouter un produit" }).click();
+  await alix.getByLabel("Produit", { exact: true }).fill("olives");
+  await alix.waitForTimeout(1200);
+  await comeBack();
+  await camille.getByText("olives", { exact: true }).waitFor();
+  camille.removeAllListeners("request");
+  await camille.goto(`${menuUrl}/courses`);
 
   step("Un complément apparaît quand le besoin grandit");
   await alix.goto(`${menuUrl}/modifier`);
@@ -275,19 +334,106 @@ try {
   await look(alix, "apercu");
   await alix.goto(`${BASE}/profil`);
   await heading(alix, "Alix");
-  await alix.getByLabel("Prénom").fill("Alix M.");
+  await alix.getByLabel("Pseudo").fill("Alix M.");
   await alix.getByRole("button", { name: "Enregistrer" }).click();
   await heading(alix, "Alix M.");
+  await alix.getByText("Non connecté").waitFor();
   await look(alix, "profil");
+
+  step("Alix se connecte : tout ce qui a été fait avec le pseudo suit");
+  await alix.getByRole("link", { name: "Se connecter" }).click();
+  await heading(alix, "Se connecter");
+  await look(alix, "connexion");
+  await alix.getByLabel("Votre email").fill("alix@");
+  await alix.getByRole("button", { name: "Recevoir un code" }).click();
+  await alix.getByText("Cet email n’a pas l’air complet.").waitFor();
+  mail.broken = true;
+  await alix.getByLabel("Votre email").fill("Alix@Exemple.fr");
+  await alix.getByRole("button", { name: "Recevoir un code" }).click();
+  await alix.getByText("L’email n’est pas parti.").waitFor();
+  mail.broken = false;
+  await alix.getByRole("button", { name: "Recevoir un code" }).click();
+  await heading(alix, "Consultez vos emails");
+  lastCode.set("alix@exemple.fr", Date.now());
+  await look(alix, "code");
+  await alix.getByRole("button", { name: "Renvoyer un code" }).click();
+  await alix.getByText("Attendez 30 secondes").waitFor();
+  const code = mail.codeFor("alix@exemple.fr");
+  assert.equal(mail.sent.at(-1)!.From, "LeMenu <bonjour@exemple.fr>");
+  await alix.goto(`${BASE}/connexion`); // Le téléphone a fermé l'app pendant la lecture des emails.
+  await heading(alix, "Consultez vos emails");
+  await alix.getByLabel("Code à 6 chiffres").fill(code === "123456" ? "654321" : "123456");
+  await alix.getByRole("button", { name: "Se connecter" }).click();
+  await alix.getByText("Ce code ne correspond pas.").waitFor();
+  await alix.getByLabel("Code à 6 chiffres").fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+  await alix.getByRole("button", { name: "Se connecter" }).click();
+  await alix.getByText("Connecté", { exact: true }).waitFor();
+  await alix.getByText("alix@exemple.fr").waitFor();
+  await look(alix, "profil-connecte");
+
+  step("Sur un autre appareil : un menu créé avec un pseudo rejoint le compte");
+  const laptop = await phone();
+  await laptop.goto(BASE);
+  await laptop.getByLabel("Votre pseudo").fill("Alix ordi");
+  await laptop.getByRole("button", { name: "Continuer" }).click();
+  await laptop.getByLabel("Nom du menu").fill("Nouvel an");
+  await laptop.getByLabel("Du", { exact: true }).fill("2026-12-31");
+  await laptop.getByLabel("Combien de personnes ?").fill("4");
+  await laptop.getByRole("button", { name: "Créer le menu" }).click();
+  await heading(laptop, "Votre menu est créé");
+  await laptop.goto(`${BASE}/profil`);
+  await laptop.getByRole("link", { name: "Se connecter" }).click();
+  await connect(laptop, "alix@exemple.fr");
+  await heading(laptop, "Alix M."); // Le pseudo du compte l'emporte.
+  await laptop.getByText("Noël en Cévennes").waitFor();
+  await laptop.getByText("Nouvel an").waitFor();
+  await laptop.goto(`${BASE}/recettes`);
+  await laptop.getByText("2 recettes").waitFor();
+  await alix.reload();
+  await alix.getByText("Nouvel an").waitFor();
+
+  step("Se déconnecter, puis revenir");
+  await laptop.goto(`${BASE}/profil`);
+  await laptop.getByRole("button", { name: "Se déconnecter" }).click();
+  await heading(laptop, "Qui êtes-vous ?");
+  await laptop.goto(`${BASE}/recettes`);
+  await laptop.getByRole("link", { name: "Se connecter" }).click();
+  await connect(laptop, "alix@exemple.fr");
+  await heading(laptop, "Mes recettes");
+  assert.equal(await alix.goto(`${BASE}/recettes`).then((r) => new URL(r!.url()).pathname), "/recettes"); // L'autre appareil reste connecté.
+
+  step("Sacha collabore en créant son compte directement");
+  const sacha = await phone();
+  await sacha.goto(publicUrl);
+  await sacha.getByRole("button", { name: "Collaborer à ce menu" }).click();
+  await sacha.getByRole("link", { name: "Se connecter" }).click();
+  await connect(sacha, "sacha.d@exemple.fr");
+  await heading(sacha, "Choisissez un pseudo");
+  assert.equal(await sacha.getByLabel("Votre pseudo").inputValue(), "Sacha");
+  await look(sacha, "premier-pseudo");
+  await sacha.getByRole("button", { name: "Continuer" }).click();
+  await sacha.waitForURL(menuUrl);
 
   step("Petit écran (320 px)");
   await alix.setViewportSize({ width: 320, height: 640 });
-  for (const path of [menuUrl, `${menuUrl}/courses`, `${menuUrl}/sejour/petit-dejeuner`, `${menuUrl}/modifier`, `${recipeUrl}/modifier`, `${BASE}/recettes`, `${BASE}/recettes/nouvelle`]) {
+  for (const path of [menuUrl, `${menuUrl}/courses`, `${menuUrl}/sejour/petit-dejeuner`, `${menuUrl}/modifier`, recipeUrl, `${recipeUrl}/modifier`, `${menuUrl}/cree`, publicUrl, `${BASE}/profil`, `${BASE}/recettes`, `${BASE}/recettes/nouvelle`]) {
     await alix.goto(path);
     await heading(alix, /./);
     const wide = await alix.evaluate(() => document.documentElement.scrollWidth - 320);
     if (wide > 0) problems.push(`${path} déborde de ${wide} px à 320 px`);
   }
+  await alix.goto(recipeUrl);
+  await look(alix, "recette-320");
+  const stranger = await phone();
+  await stranger.setViewportSize({ width: 320, height: 640 });
+  for (const path of [BASE, `${BASE}/connexion`]) {
+    await stranger.goto(path);
+    await heading(stranger, /./);
+    await look(stranger, "petit-ecran");
+  }
+  await stranger.goto(`${BASE}/menu/inconnu`);
+  await heading(stranger, "Page introuvable");
+  await look(stranger, "introuvable");
 
   assert.deepEqual(problems, []);
   console.log("Parcours complet : OK");
@@ -298,6 +444,7 @@ try {
 } finally {
   await browser.close();
   api.close();
+  mail.close();
   process.kill(-server.pid!, "SIGTERM");
   rmSync(data, { recursive: true, force: true });
 }

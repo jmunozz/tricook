@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandBar } from "@/components/bars";
 import { Icon } from "@/components/icon";
 import { Refresh } from "@/components/refresh";
 import { ShoppingList } from "@/components/shopping";
-import { BrandBar, Screen } from "@/components/ui";
+import { Screen } from "@/components/ui";
 import { buildShoppingList } from "@/lib/domain/shopping";
 import { getChecks, getMenu, getNeeds, getSlots } from "@/lib/queries";
 
@@ -11,14 +12,14 @@ export const metadata: Metadata = { title: "Courses" };
 
 export default async function Shopping({ params }: { params: Promise<{ menuId: string }> }) {
   const { menuId } = await params;
-  const { menu, person } = await getMenu(menuId);
+  const { menu } = await getMenu(menuId);
   const [{ needs, pantry }, checks, slots] = await Promise.all([getNeeds(menuId, menu.peopleCount), getChecks(menuId), getSlots(menuId)]);
   const list = buildShoppingList(needs, pantry, checks);
   const missing = slots.filter((s) => s.recipes.length === 0).length;
   return (
     <Screen tab="courses" menuId={menuId}>
-      <Refresh />
-      <BrandBar person={person} />
+      <Refresh menuId={menuId} revision={menu.revision} />
+      <BrandBar />
       <header className="entete"><p className="surtitre">{menu.name}</p><h1>Courses</h1></header>
       {list.total === 0 ? (
         <section className="carte pile g12 centre" style={{ padding: "28px 20px" }}>

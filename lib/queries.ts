@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, desc, eq, exists, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "./db";
 import { favorites, menuMembers, menus, people, recipeIngredients, recipes, shoppingChecks, slotRecipes, slots, supplies, type SupplyKind } from "./db/schema";
@@ -9,7 +9,7 @@ import { byCourse, type Course } from "./domain/courses";
 import { MOMENTS, type Moment } from "./domain/dates";
 import type { Need, PantryItem } from "./domain/shopping";
 import { scale } from "./domain/units";
-import { requirePerson } from "./session";
+import { getPerson, requirePerson } from "./session";
 
 export type SlotRecipe = { id: string; title: string; course: Course; servings: number; by: string; proposedBy: string };
 export type Slot = { id: string; date: string; moment: Moment; recipes: SlotRecipe[] };
@@ -19,15 +19,16 @@ export type Ingredient = typeof recipeIngredients.$inferSelect;
 
 const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
-/** Le menu, si la personne en fait partie. Sinon : page introuvable, sans dire que le menu existe. */
+/** Le menu, si la personne y collabore. Sinon, on l'envoie sur la page publique, d'où elle peut le rejoindre. */
 export const getMenu = cache(async (menuId: string) => {
-  const person = await requirePerson();
   if (!isUuid(menuId)) notFound();
+  const person = await getPerson();
   const db = await getDb();
-  const [row] = await db.select({ menu: menus }).from(menus)
-    .innerJoin(menuMembers, and(eq(menuMembers.menuId, menus.id), eq(menuMembers.personId, person.id)))
+  const [row] = await db.select({ menu: menus, member: menuMembers.personId }).from(menus)
+    .leftJoin(menuMembers, and(eq(menuMembers.menuId, menus.id), person ? eq(menuMembers.personId, person.id) : sql`false`))
     .where(eq(menus.id, menuId));
   if (!row) notFound();
+  if (!person || !row.member) redirect(`/menu/${row.menu.shareToken}`);
   return { menu: row.menu, person, isCreator: row.menu.createdBy === person.id };
 });
 
@@ -136,8 +137,9 @@ export async function getMyRecipes(personId: string) {
   return rows.map(({ fav, authorId, ...r }) => ({ ...r, favorite: fav !== null, mine: authorId === personId }));
 }
 
-export async function getInvitation(token: string) {
+/** Un menu par la clé de sa page publique. */
+export async function getPublicMenu(token: string) {
   const db = await getDb();
-  const [row] = await db.select({ menu: menus, creator: people.name }).from(menus).innerJoin(people, eq(people.id, menus.createdBy)).where(eq(menus.inviteToken, token));
+  const [row] = await db.select({ menu: menus, creator: people.name }).from(menus).innerJoin(people, eq(people.id, menus.createdBy)).where(eq(menus.shareToken, token));
   return row ?? null;
 }

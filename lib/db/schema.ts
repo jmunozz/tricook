@@ -10,6 +10,8 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 export const people = pgTable("people", {
   id: id(),
   name: text("name").notNull(),
+  /** Présent quand la personne s'est connectée. Sans email, elle n'est connue que de ce navigateur. */
+  email: text("email").unique(),
   /** Menu affiché quand on ouvre l'app. */
   currentMenuId: uuid("current_menu_id"),
   createdAt: createdAt(),
@@ -28,7 +30,10 @@ export const menus = pgTable("menus", {
   startDate: date("start_date", { mode: "string" }).notNull(),
   endDate: date("end_date", { mode: "string" }).notNull(),
   peopleCount: integer("people_count").notNull(),
-  inviteToken: text("invite_token").notNull().unique(),
+  /** Clé de la page publique. */
+  shareToken: text("invite_token").notNull().unique(),
+  /** Augmente à chaque changement : les autres appareils savent quand recharger. */
+  revision: integer("revision").notNull().default(0),
   createdBy: uuid("created_by").notNull().references(() => people.id),
   createdAt: createdAt(),
 });
@@ -134,6 +139,20 @@ export const shoppingChecks = pgTable(
     quantity: doublePrecision("quantity"),
   },
   (t) => [primaryKey({ columns: [t.menuId, t.itemKey] })],
+);
+
+/** Codes de connexion envoyés par email. Seul le dernier d'une adresse est valable, une seule fois. */
+export const loginCodes = pgTable(
+  "login_codes",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.email, t.createdAt)],
 );
 
 /** Journal des lectures par l'IA : sert au plafond quotidien et au suivi du coût. Aucun contenu gardé. */

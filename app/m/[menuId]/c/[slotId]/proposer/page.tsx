@@ -1,3 +1,4 @@
+import { UserButton } from "@/components/bars";
 import { ProposeRecipe } from "@/components/propose-recipe";
 import { Screen } from "@/components/ui";
 import { slotName } from "@/lib/domain/dates";
@@ -10,7 +11,7 @@ export default async function Propose({ params }: { params: Promise<{ menuId: st
   const already = new Set(slot.recipes.map((r) => r.id));
   return (
     <Screen tab="menu" menuId={menuId}>
-      <ProposeRecipe target={{ menuId, slotId }} back={{ href: `/m/${menuId}/c/${slotId}`, label: "Créneau" }} eyebrow={slotName(slot.date, slot.moment)} title="Proposer une recette"
+      <ProposeRecipe user={<UserButton short />} target={{ menuId, slotId }} back={{ href: `/m/${menuId}/c/${slotId}`, label: "Créneau" }} eyebrow={slotName(slot.date, slot.moment)} title="Proposer une recette"
         saved={mine.filter((r) => !already.has(r.id)).map(({ id, title, servings }) => ({ id, title, servings }))} />
     </Screen>
   );

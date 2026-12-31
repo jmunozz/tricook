@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
 import { eq } from "drizzle-orm";
+import { BrandBar } from "@/components/bars";
 import { Icon, type IconName } from "@/components/icon";
 import { MenuHeader } from "@/components/menu-header";
 import { Refresh } from "@/components/refresh";
-import { BrandBar, Divider, Dotted, Plate, Screen } from "@/components/ui";
+import { Divider, Dotted, Plate, Screen } from "@/components/ui";
 import { getDb } from "@/lib/db";
 import { people, type SupplyKind } from "@/lib/db/schema";
 import { dayName, daysBetween, MOMENT_LABELS, MOMENTS } from "@/lib/domain/dates";
@@ -28,8 +29,8 @@ export default async function MenuPage({ params }: Props) {
   const planned = slots.filter((s) => s.recipes.length > 0).length;
   return (
     <Screen tab="menu" menuId={menuId}>
-      <Refresh />
-      <BrandBar person={person} />
+      <Refresh menuId={menuId} revision={menu.revision} />
+      <BrandBar />
       <MenuHeader menu={menu} isCreator={isCreator}>
         <Link className="btn compact plein" style={{ maxWidth: 170 }} href={`/m/${menuId}/partager`}><Icon name="partager" size={16} />Partager</Link>
         {planned > 0

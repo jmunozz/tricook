@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
+import { BackBar } from "@/components/bars";
 import { Icon, type IconName } from "@/components/icon";
 import { SupplyList } from "@/components/supply-list";
-import { BackBar, Screen } from "@/components/ui";
+import { Screen } from "@/components/ui";
 import type { SupplyKind } from "@/lib/db/schema";
 import { getMenu, getSupplies } from "@/lib/queries";
 

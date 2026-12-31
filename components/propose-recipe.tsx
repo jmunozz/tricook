@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { addToSlot, createRecipe } from "@/lib/actions";
 import { attempt } from "@/lib/attempt";
 import { people, type Course } from "@/lib/domain/courses";
@@ -25,6 +25,8 @@ type Props = {
   title: string;
   hint?: string;
   saved?: { id: string; title: string; servings: number }[];
+  /** Bouton utilisateur, préparé par le serveur. */
+  user: ReactNode;
 };
 
 const TABS: Record<Source, { label: string; icon: IconName }> = {
@@ -34,7 +36,7 @@ const STEPS = ["Ingrédients et quantités", "Ustensiles", "Étapes"];
 let photoId = 0;
 
 /** Du texte, d'un lien ou de photos jusqu'à la recette vérifiée. Tout le parcours tient dans cette page. */
-export function ProposeRecipe({ target, back, eyebrow, title, hint, saved }: Props) {
+export function ProposeRecipe({ target, back, eyebrow, title, hint, saved, user }: Props) {
   const [phase, setPhase] = useState<Phase>({ name: "saisie" });
   const [source, setSource] = useState<Source>("texte");
   const [course, setCourse] = useState<Course>("plat");
@@ -128,7 +130,7 @@ export function ProposeRecipe({ target, back, eyebrow, title, hint, saved }: Pro
     const tabs = (Object.keys(TABS) as Source[]).filter((s) => s !== "enregistrees" || saved);
     return (
       <>
-        <div className="barre"><Link className="lien gris" href={back.href}><Icon name="retour" size={16} />{back.label}</Link></div>
+        <div className="barre"><Link className="lien gris" href={back.href}><Icon name="retour" size={16} />{back.label}</Link>{user}</div>
         <header className="entete">
           {eyebrow && <p className="surtitre">{eyebrow}</p>}
           <h1>{title}</h1>
@@ -175,7 +177,7 @@ export function ProposeRecipe({ target, back, eyebrow, title, hint, saved }: Pro
     const ready = phase.ready;
     return (
       <>
-        <TopButton label={ready ? title : "Annuler"} onClick={() => backToForm()} />
+        <TopButton label={ready ? title : "Annuler"} onClick={() => backToForm()} user={user} />
         <header className="entete">
           <h1>{ready ? "La recette est prête" : "On lit la recette"}</h1>
           <p className="sous-titre">{ready ? "Il ne reste qu’à la vérifier." : "Quelques secondes suffisent en général."}</p>
@@ -204,7 +206,7 @@ export function ProposeRecipe({ target, back, eyebrow, title, hint, saved }: Pro
     const m = failureText(phase.reason, page, photos.length);
     return (
       <>
-        <TopButton label={title} onClick={() => backToForm()} />
+        <TopButton label={title} onClick={() => backToForm()} user={user} />
         <header className="entete" role="alert"><Icon name="alerte" size={40} /><h1>{m.title}</h1><p className="sous-titre">{m.help}</p></header>
         {retake && (
           <div className="photos">
@@ -237,7 +239,7 @@ export function ProposeRecipe({ target, back, eyebrow, title, hint, saved }: Pro
 
   return (
     <>
-      <TopButton label={title} onClick={() => backToForm()} />
+      <TopButton label={title} onClick={() => backToForm()} user={user} />
       <header className="entete">
         <h1>{phase.review ? "On a bien compris ?" : "Votre recette"}</h1>
         <p className="sous-titre">{phase.review ? "Corrigez ce qui ne va pas, puis validez." : "Il faut au moins un ingrédient."}</p>
@@ -254,8 +256,8 @@ export function ProposeRecipe({ target, back, eyebrow, title, hint, saved }: Pro
   );
 }
 
-function TopButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return <div className="barre"><button type="button" className="lien gris" onClick={onClick}><Icon name="retour" size={16} />{label}</button></div>;
+function TopButton({ label, onClick, user }: { label: string; onClick: () => void; user: ReactNode }) {
+  return <div className="barre"><button type="button" className="lien gris" onClick={onClick}><Icon name="retour" size={16} />{label}</button>{user}</div>;
 }
 
 function PhotoGrid({ photos, onAdd, onRemove }: { photos: Photo[]; onAdd: (files: FileList | null) => Promise<void>; onRemove: (id: number) => void }) {

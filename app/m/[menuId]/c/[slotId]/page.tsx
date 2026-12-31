@@ -1,19 +1,20 @@
 import Link from "next/link";
+import { BackBar } from "@/components/bars";
 import { Icon } from "@/components/icon";
 import { Refresh } from "@/components/refresh";
 import { SlotRecipes } from "@/components/slot-recipes";
-import { BackBar, MenuCard, Plate, Screen } from "@/components/ui";
+import { MenuCard, Plate, Screen } from "@/components/ui";
 import { slotName } from "@/lib/domain/dates";
 import { getMenu, getSlot } from "@/lib/queries";
 
 export default async function SlotPage({ params }: { params: Promise<{ menuId: string; slotId: string }> }) {
   const { menuId, slotId } = await params;
-  const { person, isCreator } = await getMenu(menuId);
+  const { menu, person, isCreator } = await getMenu(menuId);
   const slot = await getSlot(menuId, slotId);
   const n = slot.recipes.length;
   return (
     <Screen tab="menu" menuId={menuId}>
-      <Refresh />
+      <Refresh menuId={menuId} revision={menu.revision} />
       <BackBar href={`/m/${menuId}`} label="Menu" />
       <header className="entete"><h1>{slotName(slot.date, slot.moment)}</h1><p className="sous-titre">{n === 0 ? "Aucune recette proposée" : n === 1 ? "1 recette proposée" : `${n} recettes proposées`}</p></header>
       <MenuCard label="Recettes proposées">

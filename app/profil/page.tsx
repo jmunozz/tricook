@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BackBar } from "@/components/bars";
 import { Icon } from "@/components/icon";
 import { Rename } from "@/components/rename";
-import { BackBar, initial, Screen } from "@/components/ui";
+import { initial, Screen } from "@/components/ui";
+import { signOut } from "@/lib/account-actions";
 import { showMenu } from "@/lib/actions";
 import { dateRange } from "@/lib/domain/dates";
 import { getCurrentMenu, getMyMenus } from "@/lib/queries";
@@ -18,8 +20,23 @@ export default async function Profile() {
       <BackBar href={current ? `/m/${current.id}` : "/nouveau"} label="Menu" />
       <header className="entete"><span className="pastille grande" aria-hidden="true">{initial(person.name)}</span><h1>{person.name}</h1></header>
       <section className="pile g12">
-        <h2>Mon compte</h2>
-        <div className="carte pile g12" style={{ padding: "16px 14px" }}><Rename name={person.name} /><p className="aide">Vos recettes et vos menus sont gardés sur ce téléphone seulement.</p></div>
+        <div className="rang"><h2 className="plein">Mon compte</h2><span className={person.email ? "badge" : "badge gris"}>{person.email ? "Connecté" : "Non connecté"}</span></div>
+        <div className="carte pile g18" style={{ padding: "16px 14px" }}>
+          <Rename name={person.name} />
+          {person.email ? (
+            <div className="pile g4">
+              <span className="etiquette">Email</span>
+              <span>{person.email}</span>
+              <p className="aide">Vous retrouvez vos menus et vos recettes sur tous vos appareils.</p>
+              <form action={signOut}><button className="lien">Se déconnecter</button></form>
+            </div>
+          ) : (
+            <div className="pile g12">
+              <p className="aide">On vous reconnaît sur ce navigateur seulement. Connectez-vous pour ne pas perdre vos menus et vos recettes, et les retrouver sur tous vos appareils.</p>
+              <Link className="btn" href="/connexion">Se connecter</Link>
+            </div>
+          )}
+        </div>
       </section>
       <section className="pile g12">
         <h2>Mes menus</h2>

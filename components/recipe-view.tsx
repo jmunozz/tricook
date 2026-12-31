@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { getRecipe } from "@/lib/queries";
 import { COURSE_LABELS, people } from "@/lib/domain/courses";
 import { formatQuantity, scale } from "@/lib/domain/units";
+import { BackBar } from "./bars";
 import { Favorite } from "./favorite";
 import { Icon } from "./icon";
-import { BackBar, Divider, Dotted, MenuCard } from "./ui";
+import { Divider, Dotted, MenuCard } from "./ui";
 
 type Props = { data: Awaited<ReturnType<typeof getRecipe>>; back: { href: string; label: string }; editHref: string; byline: string; /** Nombre de personnes du menu ; sans lui, on montre les quantités d'origine. */ peopleCount?: number };
 
@@ -13,7 +14,7 @@ export function RecipeView({ data: { recipe, ingredients, isAuthor, favorite }, 
   return (
     <>
       <BackBar {...back}>
-        {isAuthor && <Link className="btn compact" href={editHref}><Icon name="crayon" size={16} />Modifier</Link>}
+        {isAuthor && <Link className="btn compact" href={editHref} aria-label="Modifier"><Icon name="crayon" size={16} /><span className="large">Modifier</span></Link>}
         <Favorite id={recipe.id} title={recipe.title} favorite={favorite} />
       </BackBar>
       <MenuCard>

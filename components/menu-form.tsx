@@ -6,7 +6,7 @@ import { dayName, daysBetween, MOMENTS, MOMENT_LABELS } from "@/lib/domain/dates
 import { Divider } from "./ui";
 
 type Lost = { slot: string; title: string; by: string };
-type Props = { initial: { person: string; name: string; from: string; to: string; people: number | null; off: string[] }; menuId?: string; planned?: Lost[] };
+type Props = { initial: { name: string; from: string; to: string; people: number | null; off: string[] }; menuId?: string; planned?: Lost[] };
 
 export function MenuForm({ initial, menuId, planned = [] }: Props) {
   const [form, setForm] = useState({ ...initial, people: initial.people ? String(initial.people) : "" });
@@ -21,16 +21,12 @@ export function MenuForm({ initial, menuId, planned = [] }: Props) {
   const toggle = (key: string) => { setError(""); setOff((o) => { const n = new Set(o); if (!n.delete(key)) n.add(key); return n; }); };
 
   const submit = () => start(async () => {
-    const input: MenuInput = { person: form.person, name: form.name, from: form.from, to: form.to, people: Number(form.people), slots: kept };
+    const input: MenuInput = { name: form.name, from: form.from, to: form.to, people: Number(form.people), slots: kept };
     setError((await attempt(() => (menuId ? updateMenu(menuId, input) : createMenu(input)))) ?? "");
   });
 
   return (
     <form className="pile g24" noValidate onChange={() => setError("")} onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <div className="champ">
-        <label htmlFor="prenom">Votre prénom</label>
-        <input className="saisie" id="prenom" autoComplete="given-name" maxLength={40} placeholder="Ex : Camille" value={form.person} onChange={(e) => set({ person: e.target.value })} />
-      </div>
       <div className="champ">
         <label htmlFor="nom">Nom du menu</label>
         <input className="saisie" id="nom" maxLength={80} placeholder="Ex : Noël en Cévennes" value={form.name} onChange={(e) => set({ name: e.target.value })} />

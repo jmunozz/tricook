@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Person } from "@/lib/session";
 import { Icon } from "./icon";
 
 export type Tab = "menu" | "courses" | "recettes";
@@ -28,26 +27,8 @@ export function Screen({ children, tab, menuId, nav = true }: { children: ReactN
   );
 }
 
-export function BackBar({ href, label, children }: { href: string; label: string; children?: ReactNode }) {
-  return (
-    <div className="barre">
-      <Link className="lien gris" href={href}><Icon name="retour" size={16} />{label}</Link>
-      {children && <div className="barre-actions">{children}</div>}
-    </div>
-  );
-}
-
-export function BrandBar({ person }: { person?: Person | null }) {
-  return (
-    <div className="barre">
-      <Link className="marque" href="/"><Icon name="cloche" size={24} />LeMenu</Link>
-      {person && (
-        <Link className="profil" href="/profil" aria-label={`${person.name} : mon profil et mes menus`}>
-          <span className="pastille" aria-hidden="true">{initial(person.name)}</span><span>{person.name}</span>
-        </Link>
-      )}
-    </div>
-  );
+export function Logo() {
+  return <Link className="marque" href="/"><Icon name="cloche" size={24} />LeMenu</Link>;
 }
 
 export const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? "?";

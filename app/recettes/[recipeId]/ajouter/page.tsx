@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import { BackBar } from "@/components/bars";
 import { ChooseMeal } from "@/components/choose-meal";
-import { BackBar, Screen } from "@/components/ui";
+import { Screen } from "@/components/ui";
 import { dayName, MOMENT_LABELS } from "@/lib/domain/dates";
 import { getCurrentMenu, getRecipe, getSlots } from "@/lib/queries";
 import { requirePerson } from "@/lib/session";

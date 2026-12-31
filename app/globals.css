@@ -27,6 +27,8 @@ svg { flex: none; }
 .marque svg { color: var(--bleu); }
 .profil { min-height: 48px; padding: 0 14px 0 6px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--trait-fort); color: var(--encre); font-size: 15px; font-weight: 600; text-decoration: none; min-width: 0; }
 .profil > span:last-child { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profil.court { min-height: 44px; padding: 0; border: 0; }
+.profil.court .pastille svg { width: 20px; height: 20px; }
 .pastille { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--bleu); color: #fff; font-size: 16px; font-weight: 700; }
 .pastille.grande { width: 64px; height: 64px; font-size: 28px; font-family: var(--titre); }
 .nav { margin-top: auto; position: sticky; bottom: 0; z-index: 10; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); border-top: 1px solid var(--trait); background: #fff; }
@@ -182,5 +184,6 @@ figure { margin: 0; }
 .origine.douteux { color: var(--ambre-texte); font-style: normal; }
 .compteur { padding: 12px 14px; }
 .compteur output { min-width: 32px; text-align: center; font-family: var(--titre); font-size: 24px; font-weight: 700; }
-@media (max-width: 350px) { .quantite { width: 112px; } .quantite input { width: 46px; } .onglets button { font-size: 12px; } }
+.saisie.code { font-size: 24px; font-weight: 700; letter-spacing: 0.3em; text-align: center; }
+@media (max-width: 350px) { .large { display: none; } .quantite { width: 112px; } .quantite input { width: 46px; } .onglets button { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

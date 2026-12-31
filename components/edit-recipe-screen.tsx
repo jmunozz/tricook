@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getRecipe } from "@/lib/queries";
+import { BackBar } from "./bars";
 import { EditRecipe } from "./edit-recipe";
-import { BackBar } from "./ui";
 
 export async function EditRecipeScreen({ recipeId, backTo }: { recipeId: string; backTo: string }) {
   const { recipe, ingredients, isAuthor } = await getRecipe(recipeId);

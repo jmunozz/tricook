@@ -1,6 +1,6 @@
 "use server";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { refresh, revalidatePath } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "./db";
@@ -10,18 +10,24 @@ import { COURSES } from "./domain/courses";
 import { daysBetween, isDate, MOMENTS, type Moment } from "./domain/dates";
 import { resolveCheck } from "./domain/shopping";
 import { UNITS } from "./domain/units";
-import { getInvitation, getMenu, getNeeds, getRecipe } from "./queries";
-import { newToken, requirePerson, signIn } from "./session";
+import { getMenu, getNeeds, getRecipe } from "./queries";
+import { newToken, requirePerson } from "./session";
 
 export type Result = { error: string } | void;
 
 const name = (max: number) => z.string().trim().min(1).max(max);
 const uuid = z.uuid();
 
+/** Signale un changement aux autres appareils ouverts sur ces menus, et à celui-ci. */
+async function changed(...menuIds: string[]): Promise<void> {
+  if (menuIds.length === 0) return;
+  await (await getDb()).update(menus).set({ revision: sql`${menus.revision} + 1` }).where(inArray(menus.id, menuIds));
+  for (const id of menuIds) revalidatePath(`/m/${id}`, "layout");
+}
+
 // — Menus —
 
 const menuInput = z.object({
-  person: name(40),
   name: name(80),
   from: z.string().refine(isDate),
   to: z.string().refine(isDate),
@@ -35,7 +41,7 @@ function readMenu(input: MenuInput) {
   const parsed = menuInput.safeParse(input);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
-    const messages: Record<string, string> = { person: "Indiquez votre prénom.", name: "Donnez un nom au menu.", from: "Choisissez la date de début.", to: "Choisissez la date de fin.", people: "Indiquez entre 1 et 100 personnes." };
+    const messages: Record<string, string> = { name: "Donnez un nom au menu.", from: "Choisissez la date de début.", to: "Choisissez la date de fin.", people: "Indiquez entre 1 et 100 personnes." };
     return { error: messages[String(field)] ?? "Vérifiez les champs." };
   }
   const m = parsed.data;
@@ -48,13 +54,13 @@ function readMenu(input: MenuInput) {
 }
 
 export async function createMenu(input: MenuInput): Promise<Result> {
+  const person = await requirePerson();
   const read = readMenu(input);
   if ("error" in read) return { error: read.error! };
-  const person = await signIn(read.menu.person);
   const db = await getDb();
   const id = await db.transaction(async (tx) => {
     const { menu: m, wanted } = read;
-    const [menu] = await tx.insert(menus).values({ name: m.name, startDate: m.from, endDate: m.to, peopleCount: m.people, inviteToken: newToken(18), createdBy: person.id }).returning({ id: menus.id });
+    const [menu] = await tx.insert(menus).values({ name: m.name, startDate: m.from, endDate: m.to, peopleCount: m.people, shareToken: newToken(18), createdBy: person.id }).returning({ id: menus.id });
     await tx.insert(menuMembers).values({ menuId: menu!.id, personId: person.id });
     await tx.insert(slots).values(wanted.map((s) => ({ ...s, menuId: menu!.id })));
     await tx.update(people).set({ currentMenuId: menu!.id }).where(eq(people.id, person.id));
@@ -69,7 +75,6 @@ export async function updateMenu(menuId: string, input: MenuInput): Promise<Resu
   const read = readMenu(input);
   if ("error" in read) return { error: read.error! };
   const { menu: m, wanted } = read;
-  await signIn(m.person);
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx.update(menus).set({ name: m.name, startDate: m.from, endDate: m.to, peopleCount: m.people }).where(eq(menus.id, menuId));
@@ -82,20 +87,8 @@ export async function updateMenu(menuId: string, input: MenuInput): Promise<Resu
     const added = wanted.filter((s) => !have.has(key(s)));
     if (added.length) await tx.insert(slots).values(added.map((s) => ({ ...s, menuId })));
   });
-  revalidatePath(`/m/${menuId}`, "layout");
+  await changed(menuId);
   redirect(`/m/${menuId}`);
-}
-
-export async function joinMenu(token: string, _: Result, form: FormData): Promise<Result> {
-  const parsed = name(40).safeParse(form.get("prenom"));
-  if (!parsed.success) return { error: "Indiquez votre prénom." };
-  const invitation = await getInvitation(token);
-  if (!invitation) return { error: "Ce lien n'est plus valable." };
-  const person = await signIn(parsed.data);
-  const db = await getDb();
-  await db.insert(menuMembers).values({ menuId: invitation.menu.id, personId: person.id }).onConflictDoNothing();
-  await db.update(people).set({ currentMenuId: invitation.menu.id }).where(eq(people.id, person.id));
-  redirect(`/m/${invitation.menu.id}`);
 }
 
 export async function showMenu(menuId: string): Promise<void> {
@@ -103,14 +96,6 @@ export async function showMenu(menuId: string): Promise<void> {
   const db = await getDb();
   await db.update(people).set({ currentMenuId: menuId }).where(eq(people.id, person.id));
   redirect(`/m/${menuId}`);
-}
-
-export async function renamePerson(value: string): Promise<Result> {
-  const parsed = name(40).safeParse(value);
-  if (!parsed.success) return { error: "Indiquez votre prénom." };
-  await requirePerson();
-  await signIn(parsed.data);
-  refresh();
 }
 
 // — Recettes —
@@ -147,7 +132,7 @@ export async function createRecipe(target: { menuId: string; slotId: string } | 
     await tx.insert(recipeIngredients).values(read.ingredients.map((i) => ({ ...i, recipeId: recipe!.id })));
     if (target) await tx.insert(slotRecipes).values({ slotId: target.slotId, recipeId: recipe!.id, proposedBy: person.id });
   });
-  if (target) revalidatePath(`/m/${target.menuId}`, "layout");
+  if (target) await changed(target.menuId);
   revalidatePath("/recettes");
   redirect(target ? `/m/${target.menuId}/c/${target.slotId}` : "/recettes");
 }
@@ -163,7 +148,9 @@ export async function updateRecipe(recipeId: string, backTo: string, input: Reci
     await tx.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, recipeId));
     await tx.insert(recipeIngredients).values(read.ingredients.map((i) => ({ ...i, recipeId })));
   });
-  revalidatePath("/", "layout");
+  const used = await db.selectDistinct({ menuId: slots.menuId }).from(slotRecipes).innerJoin(slots, eq(slots.id, slotRecipes.slotId)).where(eq(slotRecipes.recipeId, recipeId));
+  await changed(...used.map((u) => u.menuId));
+  revalidatePath("/recettes", "layout");
   redirect(/^\/(m|recettes)\/[\w/-]*$/.test(backTo) ? backTo : `/recettes/${recipeId}`);
 }
 
@@ -182,7 +169,7 @@ export async function addToSlot(menuId: string, slotId: string, recipeId: string
   await getRecipe(recipeId);
   const db = await getDb();
   await db.insert(slotRecipes).values({ slotId, recipeId, proposedBy: person.id }).onConflictDoNothing();
-  revalidatePath(`/m/${menuId}`, "layout");
+  await changed(menuId);
   redirect(`/m/${menuId}/c/${slotId}`);
 }
 
@@ -192,7 +179,7 @@ export async function removeFromSlot(menuId: string, slotId: string, recipeId: s
   const db = await getDb();
   const mine = isCreator ? undefined : eq(slotRecipes.proposedBy, person.id);
   await db.delete(slotRecipes).where(and(eq(slotRecipes.slotId, slotId), eq(slotRecipes.recipeId, uuid.parse(recipeId)), mine));
-  revalidatePath(`/m/${menuId}`, "layout");
+  await changed(menuId);
 }
 
 export async function setFavorite(recipeId: string, favorite: boolean): Promise<void> {
@@ -219,7 +206,7 @@ export async function checkItem(menuId: string, itemKey: string, checked: boolea
       await db.delete(shoppingChecks).where(and(eq(shoppingChecks.menuId, menuId), eq(shoppingChecks.itemKey, resolved.key)));
     }
   }
-  revalidatePath(`/m/${menuId}/courses`);
+  await changed(menuId);
 }
 
 const supplyInput = z.object({
@@ -242,12 +229,12 @@ export async function saveSupply(menuId: string, input: SupplyInput): Promise<vo
     set: { name: values.name, quantity: values.quantity, unit: values.unit, have: values.have, aisle: values.aisle },
     setWhere: eq(supplies.menuId, menuId),
   });
-  revalidatePath(`/m/${menuId}`, "layout");
+  await changed(menuId);
 }
 
 export async function deleteSupply(menuId: string, id: string): Promise<void> {
   await getMenu(menuId);
   const db = await getDb();
   await db.delete(supplies).where(and(eq(supplies.id, uuid.parse(id)), eq(supplies.menuId, menuId)));
-  revalidatePath(`/m/${menuId}`, "layout");
+  await changed(menuId);
 }
